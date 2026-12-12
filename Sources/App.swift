@@ -107,8 +107,11 @@ struct Glass: ViewModifier {
         get { UserDefaults.standard.object(forKey: "edgeHints") as? Bool ?? true }   // Default: on
         set { UserDefaults.standard.set(newValue, forKey: "edgeHints") }
     }
+    private var lastPorts: [PortState] = []
+    var anyVisible: Bool { !panels.isEmpty }
     /// Hint for each occupied port when its card is not open.
     func syncHints(_ ports: [PortState]) {
+        lastPorts = ports
         var want: Set<Int> = []
         for p in ports where Self.hintsOn && p.active && panels[p.number] == nil {
             guard let f = Self.frame(p), let s = Self.screen() else { continue }
@@ -127,7 +130,14 @@ struct Glass: ViewModifier {
         }
         for (n, w) in hints where !want.contains(n) { w.orderOut(nil); hints[n] = nil }
     }
+    /// Cached: looked up on every mouse move otherwise. Cleared when displays change.
+    private static var cachedScreen: NSScreen??
+    static func screenChanged() { cachedScreen = nil }
     static func screen() -> NSScreen? {
+        if let c = cachedScreen { return c }
+        let s = findScreen(); cachedScreen = .some(s); return s
+    }
+    private static func findScreen() -> NSScreen? {
         NSScreen.screens.first {
             guard let id = $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return false }
             return CGDisplayIsBuiltin(id.uint32Value) != 0
@@ -192,10 +202,12 @@ struct Glass: ViewModifier {
         timers[n] = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { _ in
             MainActor.assumeIsolated { self.hide(n) }
         }
+        if fresh { syncHints(lastPorts) }
     }
     func hide(_ n: Int) {
         timers[n]?.invalidate()
         guard let w = panels.removeValue(forKey: n) else { return }
+        syncHints(lastPorts)
         NSAnimationContext.runAnimationGroup({ c in c.duration = 0.35; w.animator().alphaValue = 0 },
                                              completionHandler: { MainActor.assumeIsolated { w.orderOut(nil) } })
     }
@@ -221,8 +233,15 @@ struct Glass: ViewModifier {
         NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
             MainActor.assumeIsolated { self?.mouse(NSEvent.mouseLocation) }
         }
-        let t = Timer(timeInterval: 1, repeats: true) { _ in MainActor.assumeIsolated { self.refresh() } }
-        t.tolerance = 0.3; RunLoop.main.add(t, forMode: .common)
+        // Drives appearing or leaving change the names and the warning; rescan right away.
+        let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
+            ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.soon() } }
+        }
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { Overlay.screenChanged(); self?.soon() }
+        }
+        schedule()
         Update.start { [weak self] in self?.held.isEmpty ?? true && Eject.busy == 0 }
         if CommandLine.arguments.contains("--demo") { showAll() }
         if CommandLine.arguments.contains("--demo-hover") { for p in ports where p.active { overlay.show(p, settled: true, seconds: 8, interactive: true) } }
@@ -234,7 +253,9 @@ struct Glass: ViewModifier {
             while case let e = IOIteratorNext(it), e != 0 { IOObjectRelease(e) }
             MainActor.assumeIsolated { Unmanaged<Delegate>.fromOpaque(ctx!).takeUnretainedValue().soon() }
         }
-        for c in ["IOUSBHostDevice", "IOPortTransportComponentCCUSBPDSOPp", "IOPortTransportState", "IOPortFeaturePowerSource"] {
+        // IOMedia: SD cards and drives; IOThunderboltSwitch: Thunderbolt devices.
+        for c in ["IOUSBHostDevice", "IOPortTransportComponentCCUSBPDSOPp", "IOPortTransportState", "IOPortFeaturePowerSource",
+                  "IOMedia", "IOThunderboltSwitch"] {
             for k in [kIOFirstMatchNotification, kIOTerminatedNotification] {
                 var it: io_iterator_t = 0
                 guard IOServiceAddMatchingNotification(notify, k, IOServiceMatching(c), cb, Unmanaged.passUnretained(self).toOpaque(), &it) == KERN_SUCCESS else { continue }
@@ -242,6 +263,16 @@ struct Glass: ViewModifier {
                 iters.append(it)
             }
         }
+    }
+    /// Fast while a port is settling after a plug-in, slow fallback otherwise; IOKit and mount
+    /// notifications trigger a scan immediately, so the slow timer only catches missed changes.
+    var tick: Timer?
+    func schedule() {
+        let interval: TimeInterval = connectedAt.isEmpty ? 5 : 1
+        if let t = tick, t.isValid, t.timeInterval == interval { return }
+        tick?.invalidate()
+        let t = Timer(timeInterval: interval, repeats: true) { _ in MainActor.assumeIsolated { self.refresh() } }
+        t.tolerance = interval * 0.3; RunLoop.main.add(t, forMode: .common); tick = t
     }
     func soon() {
         if pending { return }; pending = true
@@ -264,7 +295,7 @@ struct Glass: ViewModifier {
             if shown[p.number] != key, !held.contains(p.number) { shown[p.number] = key; overlay.show(p, settled: settled) }
             if age > 8 { connectedAt[p.number] = nil }
         }
-        ports = now; icon(); overlay.syncHints(ports)
+        ports = now; icon(); overlay.syncHints(ports); schedule()
     }
     func icon() {
         let slow = ports.contains { $0.active && $0.slowStorage }
@@ -286,6 +317,10 @@ struct Glass: ViewModifier {
     var held: Set<Int> = []
     var poll: Timer?
     func mouse(_ m: NSPoint) {
+        // Most moves are nowhere near an edge or a card: nothing to do.
+        if held.isEmpty, dwell == nil, !overlay.anyVisible {
+            guard let s = Overlay.screen()?.frame, m.x <= s.minX + 8 || m.x >= s.maxX - 8 else { return }
+        }
         var over: Int?
         for p in ports where p.active {
             let n = p.number
@@ -294,7 +329,6 @@ struct Glass: ViewModifier {
             } else if held.remove(n) != nil, overlay.visible(n) { overlay.hideSoon(n, 0.4) }
             if !overlay.visible(n), Overlay.edge(p)?.contains(m) == true { over = n }
         }
-        overlay.syncHints(ports)
         if held.isEmpty { poll?.invalidate(); poll = nil }
         else if poll == nil {
             poll = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { _ in
