@@ -112,8 +112,8 @@ struct Glass: ViewModifier {
     private var panels: [Int: NSPanel] = [:]
     /// When each card appeared, so its animation plays once and is not restarted by updates.
     private var born: [Int: Date] = [:]
-    /// Animation when a card appears. Chosen by Diego, see Anim.swift.
-    static var decor: Decor = .none
+    /// Christmas hat and snow from 1 to 26 December, see Anim.swift.
+    static var decor: Decor { Decor.forToday() }
     private var timers: [Int: Timer] = [:]
     private var hints: [Int: NSPanel] = [:]
     static var hintsOn: Bool {
@@ -372,25 +372,38 @@ struct Glass: ViewModifier {
         do { if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() } }
         catch { NSAlert(error: error).runModal() }
     }
-    // Asks once for a coffee: after a week of use and a few plug-ins, shortly after a card was shown.
+    // Asks once for a coffee, never again. Best moment: right after CablePeek found something slow
+    // (cable, charger, display), from the second day on. Otherwise after a week and a few plug-ins.
     func plugged() {
         let d = UserDefaults.standard
         if d.bool(forKey: "coffeeAsked") { return }
         if d.object(forKey: "firstRun") == nil { d.set(Date(), forKey: "firstRun") }
         d.set(d.integer(forKey: "plugs") + 1, forKey: "plugs")
-        guard let first = d.object(forKey: "firstRun") as? Date, Date().timeIntervalSince(first) > 7 * 86400, d.integer(forKey: "plugs") >= 5 else { return }
-        d.set(true, forKey: "coffeeAsked")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { MainActor.assumeIsolated {
-            let a = NSAlert()
-            a.messageText = L("Du nutzt CablePeek seit einer Woche.", "You've been using CablePeek for a week.", "你已使用 CablePeek 一周。")
-            a.informativeText = L("CablePeek ist kostenlos. Wenn es dir hilft, kannst du mir einen Kaffee spendieren.",
-                                  "CablePeek is free. If it helps, you can buy me a coffee.",
-                                  "CablePeek 可以免费使用。如果它帮到了你，可以请我喝杯咖啡。")
-            a.addButton(withTitle: L("Kaffee spendieren", "Buy me a coffee", "请我喝杯咖啡"))
-            a.addButton(withTitle: L("Nein danke", "No thanks", "不用了，谢谢"))
-            NSApp.activate(ignoringOtherApps: true)
-            if a.runModal() == .alertFirstButtonReturn { self.coffee() }
+        guard let first = d.object(forKey: "firstRun") as? Date else { return }
+        let days = Date().timeIntervalSince(first) / 86400
+        // Wait until the card has settled, then look whether it showed a problem.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { MainActor.assumeIsolated {
+            if d.bool(forKey: "coffeeAsked") { return }
+            let helped = Hardware.scan().contains { p in
+                p.active && (p.verdict != nil || p.cableLimit != nil || (p.main == nil && !p.isThunderbolt && p.charger?.pd == false))
+            }
+            guard (helped && days > 1) || (days > 7 && d.integer(forKey: "plugs") >= 5) else { return }
+            d.set(true, forKey: "coffeeAsked")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { MainActor.assumeIsolated { self.askCoffee(helped: helped) } }
         } }
+    }
+    func askCoffee(helped: Bool) {
+        let a = NSAlert()
+        a.messageText = helped
+            ? L("Schön, dass CablePeek das gefunden hat.", "Glad CablePeek caught that.", "很高兴 CablePeek 帮你发现了问题。")
+            : L("Du nutzt CablePeek seit einer Woche.", "You've been using CablePeek for a week.", "你已使用 CablePeek 一周。")
+        a.informativeText = L("CablePeek ist kostenlos, ohne Werbung und ohne Tracking. Wenn es dir hilft, kannst du mir einen Kaffee spendieren. Ich frage nur dieses eine Mal.",
+                              "CablePeek is free, with no ads and no tracking. If it helps, you can buy me a coffee. I'll only ask this once.",
+                              "CablePeek 免费，没有广告，也不追踪。如果它帮到了你，可以请我喝杯咖啡。我只问这一次。")
+        a.addButton(withTitle: L("Kaffee spendieren", "Buy me a coffee", "请我喝杯咖啡"))
+        a.addButton(withTitle: L("Nein danke", "No thanks", "不用了，谢谢"))
+        NSApp.activate(ignoringOtherApps: true)
+        if a.runModal() == .alertFirstButtonReturn { coffee() }
     }
     /// Text for bug reports: same as --dump, plus app, macOS and Mac model. No serials, no file names beyond volume names.
     static func diagnostics() -> String {
@@ -500,7 +513,6 @@ struct Glass: ViewModifier {
 @main struct Main {
     @MainActor static func main() {
         if let i = CommandLine.arguments.firstIndex(of: "--animations-video"), i + 1 < CommandLine.arguments.count { AnimVideo.run(CommandLine.arguments[i + 1]); return }
-        if CommandLine.arguments.contains("--animations") { AnimPreview.run(); return }
         if CommandLine.arguments.contains("--dump") {
             print(Delegate.diagnostics(), terminator: "")
             return
