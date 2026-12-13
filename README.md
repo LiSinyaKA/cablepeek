@@ -17,7 +17,7 @@ brew install --cask diegobruegger-prog/tap/cablepeek
 ## Good to know
 
 - Apple Silicon, macOS 14 or later. Liquid Glass on macOS 26, frosted glass before that.
-- The interface follows your preferred macOS language and supports English, German and Simplified Chinese.
+- The interface follows your preferred macOS language and supports English, German, French, Spanish, Japanese, Korean and Simplified Chinese. Corrections from native speakers are welcome.
 - **Not signed and not notarized.** The build has only an ad hoc signature, so macOS warns you on first launch. You can build it yourself instead.
 - Tested on a MacBook Pro with M2 Pro. Users report it working on a Mac mini with M4 Pro and a MacBook Pro with M6. Reports are welcome.
 - SD card slot (since 0.5): shows the speed of the card's bus mode, for example 100 MB/s for UHS-I SDR104, with a card icon instead of the bolt. That is the limit of the slot connection, a slow card can be slower.

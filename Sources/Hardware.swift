@@ -7,6 +7,7 @@ func L(_ de: String, _ en: String, _ zhHans: String) -> String {
     switch preferredLanguage.languageCode?.identifier {
     case "de": return de
     case "zh" where preferredLanguage.script?.identifier == "Hans": return zhHans
+    case let c? where Extra.langs.contains(c): return Extra.translate(en, c)
     default: return en
     }
 }
