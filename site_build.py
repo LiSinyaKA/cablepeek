@@ -13,6 +13,7 @@ L=[('At the port','Plug in on the left and it shows on the left. Your Mac knows 
 ('Charging','With only a charger on the port, CablePeek shows the negotiated watts, for USB-C and MagSafe. If the cable holds the charger back, it says so.'),
 ('SD cards','Insert a card and CablePeek shows the speed of the slot connection, for example 100 MB/s, with a card icon so you can tell it from a cable.'),
 ('Thunderbolt','For Thunderbolt drives and docks it shows the negotiated link speed, for example 40 Gb/s, when macOS reports it.'),
+('Displays','Plug in a monitor and CablePeek shows its refresh rate. If it runs slower than it could, it tells you where to change that.'),
 ('Your files','It reads port information and drive names. It does not open your files. Its only network use is checking GitHub for updates and installing them, which you can turn off in the menu.'),
 ('Your Mac','Apple Silicon, macOS 14 or later, Liquid Glass on macOS 26. Tested on a MacBook Pro with M2 Pro. Users report it working on a Mac mini with M4 Pro and a MacBook Pro with M6.'),
 ('First launch','The app is not notarized by Apple yet, so macOS warns you. If you still want to run it, open it once, then choose Open Anyway in System Settings under Privacy &amp; Security.'),

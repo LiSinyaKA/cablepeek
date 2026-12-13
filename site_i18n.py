@@ -105,6 +105,13 @@ T = {
  '<b>SDカード</b><span>カードを入れると、スロットの接続速度（例：100 MB/s）をカードのアイコン付きで表示します。</span>',
  '<b>SD 카드</b><span>카드를 넣으면 슬롯 연결 속도(예: 100 MB/s)를 카드 아이콘과 함께 보여 줍니다.</span>',
  '<b>SD 卡</b><span>插入存储卡，CablePeek 显示读卡槽的连接速度，例如 100 MB/s，并带有卡片图标以便和线缆区分。</span>'),
+'<b>Displays</b><span>Plug in a monitor and CablePeek shows its refresh rate. If it runs slower than it could, it tells you where to change that.</span>': (
+ '<b>Bildschirme</b><span>Steck einen Monitor ein, und CablePeek zeigt seine Bildwiederholrate. Läuft er langsamer als möglich, sagt es dir, wo du das umstellst.</span>',
+ '<b>Moniteurs</b><span>Branchez un moniteur et CablePeek affiche sa fréquence de rafraîchissement. S’il tourne plus lentement que possible, il vous dit où la changer.</span>',
+ '<b>Pantallas</b><span>Conecta un monitor y CablePeek muestra su frecuencia de actualización. Si va más lento de lo que podría, te dice dónde cambiarlo.</span>',
+ '<b>ディスプレイ</b><span>モニターをつなぐとリフレッシュレートを表示。本来より低い設定なら、どこで変えられるかを教えます。</span>',
+ '<b>디스플레이</b><span>모니터를 연결하면 주사율을 보여 줍니다. 가능한 것보다 낮게 설정되어 있으면 어디서 바꾸는지 알려 줍니다.</span>',
+ '<b>显示器</b><span>接上显示器，CablePeek 会显示它的刷新率。如果低于它能达到的速度，会告诉你在哪里更改。</span>'),
 '<b>Thunderbolt</b><span>For Thunderbolt drives and docks it shows the negotiated link speed, for example 40 Gb/s, when macOS reports it.</span>': (
  '<b>Thunderbolt</b><span>Bei Thunderbolt-Laufwerken und -Docks zeigt es das ausgehandelte Tempo, zum Beispiel 40 Gb/s, wenn macOS es meldet.</span>',
  '<b>Thunderbolt</b><span>Pour les disques et docks Thunderbolt, il affiche la vitesse négociée, par exemple 40 Gb/s, quand macOS la fournit.</span>',
