@@ -386,7 +386,9 @@ struct Glass: ViewModifier {
         var out = "CablePeek \(Update.current) · macOS \(ProcessInfo.processInfo.operatingSystemVersionString) · \(model) · screens \(screens)\n"
         for p in Hardware.scan() {
             let at: String = Overlay.edge(p).map { "\(Int($0.midX)),\(Int($0.midY))" } ?? "-"
-            let cable: String = p.cable.map { "\($0.speed) \($0.watts)W" } ?? "no chip"
+            let cable: String = p.cable.map { c in
+                "\(c.speed) \(c.watts)W \(c.active ? "active" : "passive")" + (c.metres.map { " ~\($0)m" } ?? "") + (c.vendorID.map { String(format: " vid %04x", $0) } ?? "")
+            } ?? "no chip"
             let charge: String = p.charger.map { "\(p.chargeText ?? "") (max \($0.maxWatts) W)" } ?? "no charge"
             let tb: String = p.tbBps.map { "| TB \(PortState.fmt($0)) \(p.tbName)" } ?? ""
             let parts: [String] = [p.place, "#\(p.number)", at, p.active ? "active" : "empty", p.speedText ?? "-", "|", p.detail, "|", p.verdict ?? "-", "|", cable, "|", charge, "|", p.transports.joined(separator: ","), tb]
@@ -447,7 +449,7 @@ struct Glass: ViewModifier {
                     sub.addItem(withTitle: L("Laden", "Charging", "充电功率") + separator + charge + limit, action: nil, keyEquivalent: "")
                 }
                 if p.sdMBs == nil {
-                    let chip = p.cable.map { L("Kabelchip", "Cable chip", "线缆芯片") + separator + "\($0.speed), \($0.watts) W" }
+                    let chip = p.cable.map { L("Kabelchip", "Cable chip", "线缆芯片") + separator + "\($0.speed), \($0.watts) W, \($0.extra)" }
                     sub.addItem(withTitle: chip ?? L("Kein Kabelchip gefunden", "No cable chip found", "未检测到线缆芯片"), action: nil, keyEquivalent: "")
                 }
                 if let v = p.verdict { sub.addItem(withTitle: v, action: nil, keyEquivalent: "") }

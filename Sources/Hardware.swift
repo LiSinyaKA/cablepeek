@@ -12,7 +12,19 @@ func L(_ de: String, _ en: String, _ zhHans: String) -> String {
     }
 }
 
-struct Cable { var speed: String; var bps: Double; var watts: Int }
+struct Cable {
+    var speed: String; var bps: Double; var watts: Int
+    var active = false
+    /// Rough length in metres from the passive cable's signal latency (about 1 m per 10 ns); nil if unknown.
+    var metres: Int?
+    var vendorID: UInt16?
+    /// Extra chip details for the menu, e.g. "passive, about 1 m".
+    var extra: String {
+        var parts = [active ? L("aktiv", "active", "有源") : L("passiv", "passive", "无源")]
+        if let m = metres { parts.append(m > 7 ? L("über 7 m", "over 7 m", "超过 7 米") : L("etwa \(m) m", "about \(m) m", "约 \(m) 米")) }
+        return parts.joined(separator: L(", ", ", ", "，"))
+    }
+}
 /// Negotiated charging contract (USB-PD) and the charger's total power offering.
 struct Charger { var watts: Int; var volts: Double; var maxWatts: Int; var pd: Bool }
 struct Device: Equatable { var name: String; var bps: Double; var volumes: [String]; var loc: UInt32; var hub = false }
@@ -144,7 +156,12 @@ enum Hardware {
         let i = Int(v & 7); guard i < speeds.count else { return nil }
         let amps = (v >> 5) & 3 == 2 ? 5 : 3
         let maxV = (v >> 9) & 3
-        return Cable(speed: speeds[i].0, bps: speeds[i].1, watts: amps == 5 && maxV == 3 ? 240 : amps * 20)
+        // Cable VDO bits 16..13: latency. For passive cables 1 = under 10 ns (~1 m) … 7 = 60-70 ns, 8 = over 70 ns.
+        let latency = Int((v >> 13) & 0xF)
+        let header = vdos[0].count >= 2 ? UInt16(vdos[0][vdos[0].startIndex]) | UInt16(vdos[0][vdos[0].startIndex + 1]) << 8 : nil
+        return Cable(speed: speeds[i].0, bps: speeds[i].1, watts: amps == 5 && maxV == 3 ? 240 : amps * 20,
+                     active: type == 4, metres: type == 3 && (1...8).contains(latency) ? latency : nil,
+                     vendorID: header.flatMap { $0 == 0 ? nil : $0 })
     }
     static func mounts() -> [String: String] {
         var p: UnsafeMutablePointer<statfs>?
