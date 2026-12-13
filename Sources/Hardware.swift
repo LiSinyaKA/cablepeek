@@ -282,20 +282,35 @@ enum Hardware {
             ports[n]?.cable = decode(v, type: (md["Product Type"] as? NSNumber)?.intValue ?? 0)
         }
         // Charging power: count only sources with a negotiated contract; the highest wins.
-        each("IOPortFeaturePowerSource") { e in
-            let type = prop(e, "ParentPortTypeDescription") as? String ?? ""
-            guard type == "USB-C" || type.hasPrefix("MagSafe"),
-                  let pn = (prop(e, "ParentPortNumber") as? NSNumber)?.intValue,
+        // The source is read under its "Power In" parent: on newer Macs (e.g. Mac17,9, macOS 27) it is not a
+        // registered service and carries no port properties of its own, so a class match never finds it.
+        func source(_ e: io_registry_entry_t, _ type: String, _ pn: Int?) {
+            guard type == "USB-C" || type.hasPrefix("MagSafe"), let pn,
                   let win = prop(e, "WinningPowerSourceOption") as? [String: Any],
                   let mw = (win["Max Power (mW)"] as? NSNumber)?.intValue, mw > 0 else { return }
             let n = type.hasPrefix("MagSafe") ? magsafeBase + pn : pn
             let mv = (win["Voltage (mV)"] as? NSNumber)?.doubleValue ?? 0
             let opts = prop(e, "PowerSourceOptions") as? [[String: Any]] ?? []
             let best = opts.compactMap { ($0["Max Power (mW)"] as? NSNumber)?.intValue }.max() ?? mw
-            let c = Charger(watts: Int((Double(mw) / 1000).rounded()), volts: (mv / 100).rounded() / 10, maxWatts: Int((Double(max(best, mw)) / 1000).rounded()),
-                            pd: (prop(e, "PowerSourceName") as? String) == "USB-PD")
+            var nm = [CChar](repeating: 0, count: 128); IORegistryEntryGetName(e, &nm)
+            // The entry name counts only where the property is missing, so Macs that have it behave as before.
+            let pd = (prop(e, "PowerSourceName") as? String).map { $0 == "USB-PD" } ?? String(cString: nm).hasPrefix("USB-PD")
+            let c = Charger(watts: Int((Double(mw) / 1000).rounded()), volts: (mv / 100).rounded() / 10, maxWatts: Int((Double(max(best, mw)) / 1000).rounded()), pd: pd)
             // The last contract remains after unplugging, so only use it while the port is active.
             if ports[n]?.active == true, (ports[n]?.charger?.watts ?? 0) < c.watts { ports[n]?.charger = c }
+        }
+        each("IOPortFeaturePowerSource") { e in
+            source(e, prop(e, "ParentPortTypeDescription") as? String ?? "", (prop(e, "ParentPortNumber") as? NSNumber)?.intValue)
+        }
+        each("IOPortFeaturePowerIn") { pin in
+            let type = prop(pin, "ParentPortTypeDescription") as? String ?? "", pn = (prop(pin, "ParentPortNumber") as? NSNumber)?.intValue
+            var it: io_iterator_t = 0
+            guard IORegistryEntryGetChildIterator(pin, kIOServicePlane, &it) == KERN_SUCCESS else { return }
+            defer { IOObjectRelease(it) }
+            while case let c = IOIteratorNext(it), c != 0 {
+                if IOObjectConformsTo(c, "IOPortFeaturePowerSource") != 0 { source(c, type, pn) }
+                IOObjectRelease(c)
+            }
         }
         var bus: [UInt32: Int] = [:]
         each("AppleUSBHostPort") { e in
