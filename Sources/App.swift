@@ -6,6 +6,8 @@ import ServiceManagement
 struct Card: View {
     let p: PortState; let settled: Bool; let left: Bool
     var interactive = false
+    var decor: Decor = .none
+    var since = Date()
     @State private var state = ""   // "", busy, ok, fail
     var volumes: [String] { p.devices.flatMap(\.volumes) }
     func eject() {
@@ -35,11 +37,14 @@ struct Card: View {
     }
     /// Charger without USB-PD: same lightning bolt, just orange.
     var slowCharge: Bool { p.main == nil && !p.isThunderbolt && p.charger?.pd == false }
-    var color: Color { p.slowStorage || slowCharge ? .orange : (p.speedText == nil ? .secondary : .green) }
+    var slowScreen: Bool { p.main == nil && p.screen?.slow == true }
+    var color: Color { p.slowStorage || slowCharge || slowScreen ? .orange : (p.speedText == nil ? .secondary : .green) }
     var body: some View {
         HStack(spacing: 11) {
-            Image(systemName: p.sdMBs != nil ? "sdcard.fill" : p.slowStorage ? "exclamationmark" : (p.speedText == nil ? "cable.connector" : "bolt.fill"))
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(color).frame(width: 18)
+            DecorIcon(decor: decor, since: since, color: color) {
+                Image(systemName: p.sdMBs != nil ? "sdcard.fill" : p.slowStorage ? "exclamationmark" : (p.main == nil && p.screen != nil && !p.isThunderbolt) ? "display" : (p.speedText == nil ? "cable.connector" : "bolt.fill"))
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(color).frame(width: 18)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.speedText ?? (settled ? L("Keine Daten", "No data", "暂无数据") : L("Erkenne …", "Detecting …", "正在检测…")))
                     .font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -69,6 +74,8 @@ struct Card: View {
             if interactive && !volumes.isEmpty { ejectPart }
         }
         .padding(.horizontal, 15).padding(.vertical, 10)
+        // Seasonal particles sit behind the text, on the glass.
+        .background(DecorLayer(decor: decor, since: since).clipShape(RoundedRectangle(cornerRadius: 20)))
         .modifier(Glass())
         .fixedSize()
         .padding(14)
@@ -93,14 +100,20 @@ struct Hint: View {
 /// First click takes effect immediately without bringing the app to the foreground.
 final class CardHost: NSHostingView<Card> { override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true } }
 struct Glass: ViewModifier {
+    @Environment(\.plainGlass) var plain
     func body(content: Content) -> some View {
-        if #available(macOS 26, *) { content.glassEffect(.regular, in: .rect(cornerRadius: 20)) }
+        if plain { content.background(Color(white: 0.16).opacity(0.92), in: RoundedRectangle(cornerRadius: 20)).environment(\.colorScheme, .dark) }
+        else if #available(macOS 26, *) { content.glassEffect(.regular, in: .rect(cornerRadius: 20)) }
         else { content.background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20)) }
     }
 }
 
 @MainActor final class Overlay {
     private var panels: [Int: NSPanel] = [:]
+    /// When each card appeared, so its animation plays once and is not restarted by updates.
+    private var born: [Int: Date] = [:]
+    /// Animation when a card appears. Chosen by Diego, see Anim.swift.
+    static var decor: Decor = .none
     private var timers: [Int: Timer] = [:]
     private var hints: [Int: NSPanel] = [:]
     static var hintsOn: Bool {
@@ -187,7 +200,9 @@ struct Glass: ViewModifier {
         }()
         // Clickable only while hovered (eject); otherwise clicks pass through.
         w.ignoresMouseEvents = !interactive
-        w.contentView = CardHost(rootView: Card(p: p, settled: settled, left: left, interactive: interactive))
+        if fresh { born[p.number] = Date() }
+        w.contentView = CardHost(rootView: Card(p: p, settled: settled, left: left, interactive: interactive,
+                                                decor: Self.decor, since: born[p.number] ?? Date()))
         if fresh {
             w.setFrame(NSRect(origin: NSPoint(x: end.x + (left ? -24 : 24), y: end.y), size: size), display: true)
             w.alphaValue = 0
@@ -390,7 +405,7 @@ struct Glass: ViewModifier {
                 "\(c.speed) \(c.watts)W \(c.active ? "active" : "passive")" + (c.metres.map { " ~\($0)m" } ?? "") + (c.vendorID.map { String(format: " vid %04x", $0) } ?? "")
             } ?? "no chip"
             let charge: String = p.charger.map { "\(p.chargeText ?? "") (max \($0.maxWatts) W)" } ?? "no charge"
-            let tb: String = p.tbBps.map { "| TB \(PortState.fmt($0)) \(p.tbName)" } ?? ""
+            let tb: String = (p.tbBps.map { "| TB \(PortState.fmt($0)) \(p.tbName)" } ?? "") + (p.screen.map { " | screen \($0.w)x\($0.h) \($0.hz)/\($0.best) Hz" } ?? "")
             let parts: [String] = [p.place, "#\(p.number)", at, p.active ? "active" : "empty", p.speedText ?? "-", "|", p.detail, "|", p.verdict ?? "-", "|", cable, "|", charge, "|", p.transports.joined(separator: ","), tb]
             out += parts.joined(separator: " ") + "\n"
             for d in p.devices { out += "    \(String(format: "%08x", d.loc))\(d.hub ? " hub" : "") \(d.name) \(PortState.fmt(d.bps))\n" }
@@ -457,6 +472,14 @@ struct Glass: ViewModifier {
             }
             m.addItem(i)
         }
+        // External displays, also those on HDMI: refresh rate, and a hint when it is set lower than possible.
+        for sc in Hardware.screens() {
+            let i = NSMenuItem(title: "\(sc.name)\(separator)\(sc.hz) Hz", action: nil, keyEquivalent: "")
+            let sub = NSMenu()
+            sub.addItem(withTitle: "\(sc.w) × \(sc.h) · \(sc.hz) Hz", action: nil, keyEquivalent: "")
+            if sc.slow { sub.addItem(withTitle: sc.advice, action: nil, keyEquivalent: "") }
+            i.submenu = sub; m.addItem(i)
+        }
         m.addItem(.separator())
         m.addItem(withTitle: L("Anzeigen", "Show now", "显示连接卡片"), action: #selector(showAll), keyEquivalent: "").target = self
         let l = m.addItem(withTitle: L("Beim Anmelden starten", "Launch at login", "登录时启动"), action: #selector(login), keyEquivalent: ""); l.target = self
@@ -476,6 +499,8 @@ struct Glass: ViewModifier {
 
 @main struct Main {
     @MainActor static func main() {
+        if let i = CommandLine.arguments.firstIndex(of: "--animations-video"), i + 1 < CommandLine.arguments.count { AnimVideo.run(CommandLine.arguments[i + 1]); return }
+        if CommandLine.arguments.contains("--animations") { AnimPreview.run(); return }
         if CommandLine.arguments.contains("--dump") {
             print(Delegate.diagnostics(), terminator: "")
             return
