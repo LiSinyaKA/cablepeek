@@ -121,7 +121,8 @@ struct Glass: ViewModifier {
                 let w = NSPanel(contentRect: r, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
                 w.isOpaque = false; w.backgroundColor = .clear; w.hasShadow = false
                 w.level = .statusBar; w.ignoresMouseEvents = true; w.hidesOnDeactivate = false
-                w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+                // No .fullScreenAuxiliary: markers stay off full-screen apps such as videos and slides.
+                w.collectionBehavior = [.canJoinAllSpaces, .stationary]
                 w.contentView = NSHostingView(rootView: Hint())
                 hints[p.number] = w; return w
             }()
