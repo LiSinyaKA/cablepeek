@@ -34,7 +34,7 @@ brew install --cask diegobruegger-prog/tap/cablepeek
 
 ## Build
 
-Needs the Xcode command line tools with a macOS 26 SDK. With the macOS 27.2 SDK from the command line tools, `@State` does not compile (the SwiftUI macro plugin ships only with full Xcode).
+Needs the Xcode command line tools with a macOS 26 SDK. With the macOS 27.2 SDK from the command line tools, `@State` does not compile (the SwiftUI macro plugin ships only with full Xcode). If Xcode is installed, `build.sh` uses it automatically when the command line tools are selected.
 
 ```sh
 ./build.sh
