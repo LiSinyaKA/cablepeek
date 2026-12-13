@@ -60,11 +60,12 @@ var t=new URLSearchParams(location.search).get("ref")||"guide";var hs={{}};funct
 h("view");document.querySelectorAll('a[href$="CablePeek.zip"]').forEach(function(a){{a.addEventListener("click",function(){{h("download")}})}})}})()</script></body></html>''')
 # Kabelseite mit Amazon-Partnerlinks. AMZ_TAG = Partner-ID von Amazon (z. B. 'cablepeek-20'). Leer = Links ohne Provision.
 AMZ_TAG=''
-def amz(q): return 'https://www.amazon.com/s?k='+q.replace(' ','+')+('&tag='+AMZ_TAG if AMZ_TAG else '')
-C=[('For a USB SSD','Cable Matters USB-C 10 Gb/s (USB 3.2 Gen 2)','Enough for almost every portable SSD, like a Samsung T7 or SanDisk Extreme. Cheap and short.','Cable Matters USB C 10Gbps USB 3.2 Gen 2 cable'),
-('For Thunderbolt drives and docks','Cable Matters Thunderbolt 4, 0.8 m','40 Gb/s, Intel certified, 240 W charging. Also does everything the 10 Gb/s cable does.','Cable Matters Thunderbolt 4 cable Intel certified'),
-('For the fastest Macs','Anker Prime Thunderbolt 5, 1 m','80 Gb/s for Macs with Thunderbolt 5 ports, like recent MacBook Pro and Mac Studio models. Intel certified.','Anker Prime Thunderbolt 5 cable'),
-('If you need length','OWC Thunderbolt 5, 2 m','Most fast cables stop at 1 m. This one is active and keeps full speed at 2 m.','OWC Thunderbolt 5 cable 2m')]
+def amz(a): return 'https://www.amazon.com/dp/'+a+('?tag='+AMZ_TAG if AMZ_TAG else '')
+# Produkt-IDs (ASIN) am 13.12.2026 auf amazon.com geprüft: Titel stimmt.
+C=[('For a USB SSD','Elgato USB-C 3.2 cable, 10 Gb/s, 1.5 m','Enough for almost every portable SSD, like a Samsung T7 or SanDisk Extreme.','B0F3JJP6ZM'),
+('For Thunderbolt drives and docks','OWC Thunderbolt 4, 0.7 m','40 Gb/s and 240 W charging. Also does everything the 10 Gb/s cable does.','B09KT17XQT'),
+('For the fastest Macs','Cable Matters Thunderbolt 5, 1 m','80 Gb/s for Macs with Thunderbolt 5 ports, like recent MacBook Pro and Mac Studio models. Intel certified.','B0CP8K1C59'),
+('If you need length','Cable Matters Thunderbolt 4 active, 2 m','Most fast cables stop at about 1 m. This one is active and keeps 40 Gb/s at 2 m. Intel certified.','B084Z65YJQ')]
 rows=''.join(f'<div><b>{a}</b><span><a class="amz" href="{amz(q)}" target="_blank" rel="sponsored noopener">{n}</a><br>{t}</span></div>' for a,n,t,q in C)
 open('usb-c-cable-for-mac.html','w').write(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Which USB-C cable to buy for a Mac</title><link rel="stylesheet" href="styles.css?v=17">
 <meta name="description" content="Some USB-C cables only do USB 2. Four cables that give a Mac full speed with SSDs, Thunderbolt drives and docks."><link rel="canonical" href="https://cablepeek.pages.dev/usb-c-cable-for-mac">{fav}<style>a.amz{{color:#f5f5f7;font-weight:600;text-decoration:underline;text-underline-offset:3px}}</style></head><body>
