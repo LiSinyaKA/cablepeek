@@ -105,6 +105,8 @@ guide('thunderbolt-vs-usb-c','Thunderbolt or USB-C: what is the difference on a 
  sec('Which one do I have?','On Apple Silicon laptops, every USB-C port supports Thunderbolt or USB4. On desktop Macs, some USB-C ports, often the ones on the front, are USB 3 with 10 Gb/s. Apple lists which is which on the tech specs page of each model. The cable and the device decide the rest: a Thunderbolt drive on a USB 2 cable runs at USB 2.')+
  sec('How to tell','System Information shows each connection under USB and Thunderbolt/USB4. CablePeek shows it next to the port when you plug in, including Thunderbolt link speeds.'))
 open('robots.txt','w').write('User-agent: *\nAllow: /\nSitemap: https://cablepeek.pages.dev/sitemap.xml\n')
-PAGES=['','check-usb-c-speed','usb-c-cable-for-mac','external-ssd-slow-mac','mac-charging-slowly','thunderbolt-vs-usb-c']
+PAGES=['','de/','fr/','es/','ja/','ko/','zh/','check-usb-c-speed','usb-c-cable-for-mac','external-ssd-slow-mac','mac-charging-slowly','thunderbolt-vs-usb-c']
 open('sitemap.xml','w').write('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join(f'<url><loc>https://cablepeek.pages.dev/{x}</loc></url>' for x in PAGES)+'</urlset>\n')
 # IndexNow-Schlüssel (Bing/Yandex): site/eb27bdd7909592fd3486e3d8a6cfd9e6.txt
+# Übersetzte Startseiten (/de/, /fr/, /es/, /ja/, /ko/, /zh/)
+import subprocess; subprocess.run(['python3','/Users/diegobrugger/kabeltempo/site_i18n.py'],check=True)
